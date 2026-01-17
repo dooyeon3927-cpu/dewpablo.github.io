@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사과 게임</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 1400px;
+            width: 100%;
+        }
+
+        .game-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .game-header h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            color: #555;
+        }
+
+        .score, .combo {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .game-board {
+            position: relative;
+            background: #f8f9fa;
+            border: 3px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            gap: 6px;
+            min-height: 500px;
+            user-select: none;
+        }
+
+        .apple {
+            aspect-ratio: 1;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .empty-cell {
+            aspect-ratio: 1;
+            background: transparent;
+            border-radius: 50%;
+        }
+
+        .apple::before {
+            content: '🍎';
+            position: absolute;
+            font-size: 0.8em;
+            opacity: 0.3;
+        }
+
+        .apple:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        .apple.selected {
+            background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
+            transform: scale(1.15);
+            box-shadow: 0 0 15px rgba(78, 205, 196, 0.6);
+            z-index: 10;
+        }
+
+        .apple.removing {
+            animation: removeApple 0.5s ease-out forwards;
+        }
+
+        @keyframes removeApple {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.5) rotate(180deg);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(0) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .apple.falling {
+            animation: fallDown 0.3s ease-in forwards;
+        }
+
+        @keyframes fallDown {
+            to {
+                transform: translateY(100%);
+            }
+        }
+
+        .selection-box {
+            position: absolute;
+            border: 3px solid #667eea;
+            background: rgba(102, 126, 234, 0.2);
+            pointer-events: none;
+            z-index: 5;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        .game-controls {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 0 10px;
+        }
+
+        .btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .game-over.show {
+            display: flex;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .game-over-content h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+
+        .game-over-content p {
+            color: #555;
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+        }
+
+        .sum-display {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.9);
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            display: none;
+        }
+
+        .sum-display.show {
+            display: block;
+        }
+
+        .instructions {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            color: #555;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .game-board {
+                grid-template-columns: repeat(10, 1fr);
+            }
+
+            .game-header h1 {
+                font-size: 2rem;
+            }
+
+            .apple {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <h1>🍎 사과 게임</h1>
+            <div class="instructions">
+                마우스로 드래그하여 사과를 선택하세요. 선택한 사과들의 숫자 합이 10이면 사과가 사라집니다!
+            </div>
+            <div class="game-info">
+                <div>점수: <span class="score">0</span></div>
+                <div>연속: <span class="combo">0</span></div>
+            </div>
+        </div>
+        
+        <div class="game-board" id="gameBoard"></div>
+        
+        <div class="game-controls">
+            <button class="btn" onclick="resetGame()">새 게임</button>
+        </div>
+    </div>
+
+    <div class="sum-display" id="sumDisplay"></div>
+
+    <div class="game-over" id="gameOver">
+        <div class="game-over-content">
+            <h2>게임 오버!</h2>
+            <p>최종 점수: <span id="finalScore">0</span></p>
+            <button class="btn" onclick="resetGame()">다시 시작</button>
+        </div>
+    </div>
+
+    <script>
+        const ROWS = 10;
+        const COLS = 20;
+        let apples = [];
+        let selectedApples = new Set();
+        let isDragging = false;
+        let dragStart = null;
+        let score = 0;
+        let combo = 0;
+        let selectionBox = null;
+
+        // 게임 초기화
+        function initGame() {
+            apples = [];
+            selectedApples.clear();
+            score = 0;
+            combo = 0;
+            updateScore();
+            
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
+            
+            // 사과 생성 (1-9 사이의 숫자)
+            for (let i = 0; i < ROWS * COLS; i++) {
+                const value = Math.floor(Math.random() * 9) + 1;
+                apples.push({
+                    id: i,
+                    value: value,
+                    row: Math.floor(i / COLS),
+                    col: i % COLS
+                });
+            }
+            
+            renderApples();
+            setupDragEvents();
+        }
+
+        // 사과 렌더링
+        function renderApples() {
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            
+            // 모든 그리드 셀을 렌더링하여 빈 공간 유지
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    // row와 col로 사과 찾기
+                    const apple = apples.find(a => a.row === row && a.col === col);
+                    
+                    if (apple) {
+                        const appleEl = document.createElement('div');
+                        appleEl.className = 'apple';
+                        appleEl.dataset.id = apple.id;
+                        appleEl.textContent = apple.value;
+                        board.appendChild(appleEl);
+                    } else {
+                        // 빈 공간
+                        const emptyEl = document.createElement('div');
+                        emptyEl.className = 'empty-cell';
+                        board.appendChild(emptyEl);
+                    }
+                }
+            }
+        }
+
+        // 드래그 이벤트 설정
+        function setupDragEvents() {
+            const board = document.getElementById('gameBoard');
+            
+            board.addEventListener('mousedown', handleMouseDown);
+            board.addEventListener('mousemove', handleMouseMove);
+            board.addEventListener('mouseup', handleMouseUp);
+            board.addEventListener('mouseleave', handleMouseUp);
+            
+            // 터치 이벤트 (모바일 지원)
+            board.addEventListener('touchstart', handleTouchStart, { passive: false });
+            board.addEventListener('touchmove', handleTouchMove, { passive: false });
+            board.addEventListener('touchend', handleTouchEnd);
+        }
+
+        function handleMouseDown(e) {
+            // 게임 보드에서 시작하도록 변경 (사과가 아닌 곳에서도 드래그 시작 가능)
+            if (e.target.closest('#gameBoard')) {
+                isDragging = true;
+                const board = document.getElementById('gameBoard');
+                const rect = board.getBoundingClientRect();
+                dragStart = {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top,
+                    appleId: e.target.classList.contains('apple') ? parseInt(e.target.dataset.id) : null
+                };
+                selectedApples.clear();
+                if (dragStart.appleId !== null) {
+                    selectedApples.add(dragStart.appleId);
+                }
+                // 드래그 시작 시점에 선택 영역 표시
+                updateSelectionBox(dragStart.x, dragStart.y, dragStart.x, dragStart.y);
+                updateSelection();
+            }
+        }
+
+        function handleMouseMove(e) {
+            if (!isDragging) return;
+            
+            const board = e.currentTarget;
+            const rect = board.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            updateSelectionBox(dragStart.x, dragStart.y, x, y);
+            updateSelectedApples(x, y);
+        }
+
+        function handleMouseUp(e) {
+            if (isDragging) {
+                isDragging = false;
+                removeSelectionBox();
+                checkAndRemove();
+            }
+        }
+
+        function handleTouchStart(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (target && target.closest('#gameBoard')) {
+                const board = document.getElementById('gameBoard');
+                const rect = board.getBoundingClientRect();
+                dragStart = {
+                    x: touch.clientX - rect.left,
+                    y: touch.clientY - rect.top,
+                    appleId: target.classList.contains('apple') ? parseInt(target.dataset.id) : null
+                };
+                isDragging = true;
+                selectedApples.clear();
+                if (dragStart.appleId !== null) {
+                    selectedApples.add(dragStart.appleId);
+                }
+                // 드래그 시작 시점에 선택 영역 표시
+                updateSelectionBox(dragStart.x, dragStart.y, dragStart.x, dragStart.y);
+                updateSelection();
+            }
+        }
+
+        function handleTouchMove(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const board = document.getElementById('gameBoard');
+            const rect = board.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            updateSelectionBox(dragStart.x, dragStart.y, x, y);
+            updateSelectedApples(x, y);
+        }
+
+        function handleTouchEnd(e) {
+            if (isDragging) {
+                isDragging = false;
+                removeSelectionBox();
+                checkAndRemove();
+            }
+        }
+
+        function updateSelectionBox(x1, y1, x2, y2) {
+            if (!selectionBox) {
+                selectionBox = document.createElement('div');
+                selectionBox.className = 'selection-box';
+                document.getElementById('gameBoard').appendChild(selectionBox);
+            }
+            
+            const left = Math.min(x1, x2);
+            const top = Math.min(y1, y2);
+            const width = Math.abs(x2 - x1);
+            const height = Math.abs(y2 - y1);
+            
+            // 최소 크기 설정 (너무 작으면 보이지 않음)
+            const minSize = 5;
+            selectionBox.style.left = left + 'px';
+            selectionBox.style.top = top + 'px';
+            selectionBox.style.width = Math.max(width, minSize) + 'px';
+            selectionBox.style.height = Math.max(height, minSize) + 'px';
+            selectionBox.style.display = 'block';
+        }
+
+        function removeSelectionBox() {
+            if (selectionBox) {
+                selectionBox.remove();
+                selectionBox = null;
+            }
+        }
+
+        function updateSelectedApples(x, y) {
+            const board = document.getElementById('gameBoard');
+            const boardRect = board.getBoundingClientRect();
+            const boardLeft = boardRect.left;
+            const boardTop = boardRect.top;
+            
+            const startX = dragStart.x;
+            const startY = dragStart.y;
+            const minX = Math.min(startX, x);
+            const maxX = Math.max(startX, x);
+            const minY = Math.min(startY, y);
+            const maxY = Math.max(startY, y);
+            
+            selectedApples.clear();
+            
+            apples.forEach(apple => {
+                const appleEl = document.querySelector(`[data-id="${apple.id}"]`);
+                if (appleEl) {
+                    const appleRect = appleEl.getBoundingClientRect();
+                    const appleCenterX = appleRect.left + appleRect.width / 2 - boardLeft;
+                    const appleCenterY = appleRect.top + appleRect.height / 2 - boardTop;
+                    
+                    if (appleCenterX >= minX && appleCenterX <= maxX &&
+                        appleCenterY >= minY && appleCenterY <= maxY) {
+                        selectedApples.add(apple.id);
+                    }
+                }
+            });
+            
+            updateSelection();
+            updateSumDisplay();
+        }
+
+        function updateSelection() {
+            document.querySelectorAll('.apple').forEach(appleEl => {
+                const id = parseInt(appleEl.dataset.id);
+                if (selectedApples.has(id)) {
+                    appleEl.classList.add('selected');
+                } else {
+                    appleEl.classList.remove('selected');
+                }
+            });
+        }
+
+        function updateSumDisplay() {
+            const sum = Array.from(selectedApples).reduce((total, id) => {
+                const apple = apples.find(a => a.id === id);
+                return total + (apple ? apple.value : 0);
+            }, 0);
+            
+            const sumDisplay = document.getElementById('sumDisplay');
+            sumDisplay.textContent = `합: ${sum}`;
+            sumDisplay.classList.add('show');
+        }
+
+        function checkAndRemove() {
+            const sum = Array.from(selectedApples).reduce((total, id) => {
+                const apple = apples.find(a => a.id === id);
+                return total + (apple ? apple.value : 0);
+            }, 0);
+            
+            document.getElementById('sumDisplay').classList.remove('show');
+            
+            if (sum === 10 && selectedApples.size > 0) {
+                // 합이 10이면 사과 제거
+                removeApples(Array.from(selectedApples));
+                combo++;
+                score += selectedApples.size * 10 * combo;
+                updateScore();
+                
+                setTimeout(() => {
+                    // 중력 효과 제거 - 사과가 떨어지지 않음
+                    checkGameOver();
+                }, 500);
+            } else {
+                combo = 0;
+                updateScore();
+            }
+            
+            selectedApples.clear();
+            updateSelection();
+        }
+
+        function removeApples(idsToRemove) {
+            idsToRemove.forEach(id => {
+                const appleEl = document.querySelector(`[data-id="${id}"]`);
+                if (appleEl) {
+                    appleEl.classList.add('removing');
+                }
+            });
+            
+            setTimeout(() => {
+                apples = apples.filter(apple => !idsToRemove.includes(apple.id));
+                renderApples();
+            }, 500);
+        }
+
+        function applyGravity() {
+            // 각 열에 대해 아래로 떨어뜨리기
+            for (let col = 0; col < COLS; col++) {
+                const columnApples = apples.filter(a => a.col === col)
+                    .sort((a, b) => a.row - b.row);
+                
+                columnApples.forEach((apple, index) => {
+                    apple.row = index;
+                    apple.id = apple.row * COLS + apple.col;
+                });
+            }
+            
+            renderApples();
+        }
+
+        function checkGameOver() {
+            // 합이 10이 되는 조합이 있는지 확인
+            if (hasValidCombination()) {
+                return; // 아직 가능한 조합이 있음
+            }
+            
+            // 게임 오버
+            setTimeout(() => {
+                document.getElementById('finalScore').textContent = score;
+                document.getElementById('gameOver').classList.add('show');
+            }, 1000);
+        }
+
+        function hasValidCombination() {
+            const values = apples.map(a => a.value);
+            const n = values.length;
+            
+            // 모든 가능한 조합 확인 (2개부터 최대 9개까지)
+            for (let count = 2; count <= Math.min(9, n); count++) {
+                if (findCombination(values, count, 0, [], 0)) {
+                    return true;
+                }
+            }
+            
+            return false;
+        }
+
+        function findCombination(values, count, start, current, currentSum) {
+            if (current.length === count) {
+                return currentSum === 10;
+            }
+            
+            if (currentSum >= 10) {
+                return false;
+            }
+            
+            for (let i = start; i < values.length; i++) {
+                const newSum = currentSum + values[i];
+                if (newSum <= 10) {
+                    current.push(values[i]);
+                    if (findCombination(values, count, i + 1, current, newSum)) {
+                        return true;
+                    }
+                    current.pop();
+                }
+            }
+            
+            return false;
+        }
+
+        function updateScore() {
+            document.querySelector('.score').textContent = score;
+            document.querySelector('.combo').textContent = combo;
+        }
+
+        function resetGame() {
+            document.getElementById('gameOver').classList.remove('show');
+            initGame();
+        }
+
+        // 게임 시작
+        initGame();
+    </script>
+</body>
+</html>
